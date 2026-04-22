@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="พยากรณ์อากาศระยะยาว 30 วันจากโมเดล CFSv2 พร้อมแนวโน้ม Anomaly อุณหภูมิและฝน แสดงระดับความมั่นใจและการแจ้งเตือนภัย สำหรับทุกตำบลในประเทศไทย">
+  <meta name="keywords" content="พยากรณ์อากาศ, CFSv2, สภาพอากาศ, อุณหภูมิ, ฝน, แนวโน้มสภาพอากาศ, weather forecast">
+  <title>CFS Weather Forecast — พยากรณ์อากาศระยะยาว 30 วัน</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
+</head>
+<body>
+
+  <!-- Background Atmosphere -->
+  <div class="bg-atmosphere"></div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">กำลังโหลดข้อมูลสภาพอากาศ...</div>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="app-container">
+
+    <!-- ============ HEADER ============ -->
+    <header class="app-header" id="app-header">
+      <div class="header-brand">
+        <div class="brand-icon">🌦️</div>
+        <div class="brand-text">
+          <h1>CFS Weather</h1>
+          <p>พยากรณ์อากาศระยะยาว 30 วัน | ทุกตำบลในประเทศไทย</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="location-search">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="ค้นหาตำบล อำเภอ จังหวัด..."
+            autocomplete="off"
+            aria-label="ค้นหาสถานที่"
+          >
+          <div class="search-suggestions" id="search-suggestions"></div>
+        </div>
+
+        <div class="status-badge" id="system-status">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">กำลังเชื่อมต่อ...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ ALERT BANNERS ============ -->
+    <div id="alert-container"></div>
+
+    <!-- ============ HERO — CURRENT WEATHER ============ -->
+    <section class="hero-section" id="hero-section" aria-label="สภาพอากาศปัจจุบัน">
+      <div class="hero-content">
+        <div>
+          <div class="hero-location">
+            <span class="loc-icon">📍</span>
+            <span id="hero-location-name">กำลังโหลด...</span>
+          </div>
+          <div class="hero-temp" id="hero-temp">
+            <div class="skeleton" style="width:200px;height:80px"></div>
+          </div>
+          <div class="hero-condition" id="hero-condition">
+            <div class="skeleton" style="width:150px;height:20px"></div>
+          </div>
+          <div class="hero-details">
+            <div class="hero-detail-item">
+              <span class="detail-label">รู้สึกเหมือน</span>
+              <span class="detail-value" id="detail-feels">—</span>
+            </div>
+            <div class="hero-detail-item">
+              <span class="detail-label">ความชื้น</span>
+              <span class="detail-value" id="detail-humidity">—</span>
+            </div>
+            <div class="hero-detail-item">
+              <span class="detail-label">ลม</span>
+              <span class="detail-value" id="detail-wind">—</span>
+            </div>
+            <div class="hero-detail-item">
+              <span class="detail-label">ความดัน</span>
+              <span class="detail-value" id="detail-pressure">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-weather-icon" id="hero-weather-icon">
+          <div class="skeleton" style="width:120px;height:120px;border-radius:50%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CONFIDENCE BAR ============ -->
+    <div class="confidence-bar-container" id="confidence-section">
+      <div class="confidence-bar-header">
+        <h3>📊 ระดับความมั่นใจของการพยากรณ์</h3>
+        <span class="conf-info" title="ยิ่งพยากรณ์ไกลออกไป ความแม่นยำยิ่งลดลง ข้อมูล 15 วันขึ้นไปเป็นเพียงแนวโน้ม">ℹ️ เรียนรู้เพิ่มเติม</span>
+      </div>
+      <div class="confidence-bar">
+        <div class="confidence-bar-fill"></div>
+        <div class="confidence-bar-marker"></div>
+      </div>
+      <div class="confidence-bar-labels">
+        <span>🟢 สูง (1-3 วัน)</span>
+        <span>🟡 ปานกลาง (4-7 วัน)</span>
+        <span>🟠 ต่ำ (8-15 วัน)</span>
+        <span>🔴 แนวโน้ม (15+ วัน)</span>
+      </div>
+    </div>
+
+    <!-- ============ HOURLY FORECAST ============ -->
+    <section aria-label="พยากรณ์รายชั่วโมง">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">⏰ พยากรณ์รายชั่วโมง</h2>
+          <span class="section-subtitle">24 ชั่วโมงข้างหน้า — ข้อมูลความละเอียดสูง</span>
+        </div>
+        <span class="section-badge badge-high">ความแม่นยำสูง</span>
+      </div>
+      <div class="hourly-strip" id="hourly-strip">
+        <!-- Skeleton loading -->
+        <div class="hourly-item skeleton" style="min-height:130px"></div>
+        <div class="hourly-item skeleton" style="min-height:130px"></div>
+        <div class="hourly-item skeleton" style="min-height:130px"></div>
+        <div class="hourly-item skeleton" style="min-height:130px"></div>
+        <div class="hourly-item skeleton" style="min-height:130px"></div>
+      </div>
+    </section>
+
+    <!-- ============ 7-DAY FORECAST ============ -->
+    <section aria-label="พยากรณ์ 7 วัน">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">📅 พยากรณ์ 7 วัน</h2>
+          <span class="section-subtitle">วันที่ 1–7 — ข้อมูลจากโมเดลความละเอียดสูง</span>
+        </div>
+        <span class="section-badge badge-high">ความมั่นใจสูง–ปานกลาง</span>
+      </div>
+      <div class="daily-grid" id="daily-grid">
+        <!-- Skeleton loading -->
+        <div class="daily-card skeleton" style="min-height:200px"></div>
+        <div class="daily-card skeleton" style="min-height:200px"></div>
+        <div class="daily-card skeleton" style="min-height:200px"></div>
+        <div class="daily-card skeleton" style="min-height:200px"></div>
+      </div>
+    </section>
+
+    <!-- ============ EXTENDED FORECAST (8-16 DAYS) ============ -->
+    <section aria-label="พยากรณ์ขยาย 8-16 วัน">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">📊 พยากรณ์ขยาย 8–16 วัน</h2>
+          <span class="section-subtitle">ค่าเฉลี่ยจากหลายโมเดล (Multi-Model Ensemble)</span>
+        </div>
+        <span class="section-badge badge-low">ความมั่นใจต่ำ</span>
+      </div>
+      <div class="extended-grid" id="extended-grid">
+        <!-- Filled by JS -->
+        <div class="extended-row skeleton" style="min-height:50px"></div>
+        <div class="extended-row skeleton" style="min-height:50px"></div>
+        <div class="extended-row skeleton" style="min-height:50px"></div>
+      </div>
+    </section>
+
+    <!-- ============ CHARTS ============ -->
+    <section aria-label="กราฟวิเคราะห์สภาพอากาศ">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">📈 กราฟวิเคราะห์</h2>
+          <span class="section-subtitle">แนวโน้มอุณหภูมิและปริมาณฝน 16 วัน</span>
+        </div>
+      </div>
+
+      <div class="tab-group">
+        <button class="tab-btn active" data-chart="panel-temp" id="tab-temp">🌡️ อุณหภูมิ</button>
+        <button class="tab-btn" data-chart="panel-precip" id="tab-precip">🌧️ ปริมาณฝน</button>
+      </div>
+
+      <div class="chart-container">
+        <div class="chart-panel" id="panel-temp" style="display:block">
+          <canvas id="chart-temperature" height="300"></canvas>
+        </div>
+        <div class="chart-panel" id="panel-precip" style="display:none">
+          <canvas id="chart-precipitation" height="300"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SUB-SEASONAL (15-30 DAYS) — PROGRESSIVE DISCLOSURE ============ -->
+    <section class="subseasonal-section" aria-label="แนวโน้มระยะยาว">
+      <button class="subseasonal-toggle" id="subseasonal-toggle">
+        <div>
+          <span>🔮 ดูแนวโน้มระยะยาว (15–30 วัน) — ข้อมูล CFS Anomaly</span>
+          <div style="font-size:0.78rem;color:var(--text-muted);font-weight:400;margin-top:4px">
+            ⚠️ ข้อมูลในส่วนนี้เป็น "แนวโน้ม" เท่านั้น ไม่ใช่การพยากรณ์ที่แม่นยำ
+          </div>
+        </div>
+        <span class="toggle-arrow">▼</span>
+      </button>
+
+      <div class="subseasonal-content" id="subseasonal-content">
+        <div class="subseasonal-inner">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">🌐 ค่าเบี่ยงเบนจากค่าปกติ (Anomaly)</h2>
+              <span class="section-subtitle">เปรียบเทียบกับค่าเฉลี่ยของหลายปีที่ผ่านมา</span>
+            </div>
+            <span class="section-badge badge-trend">แนวโน้มเท่านั้น</span>
+          </div>
+          <div class="anomaly-grid" id="anomaly-grid">
+            <!-- Filled by JS -->
+            <div class="anomaly-card skeleton" style="min-height:150px"></div>
+            <div class="anomaly-card skeleton" style="min-height:150px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DATA SOURCE FOOTER ============ -->
+    <footer>
+      <div class="update-info">
+        อัปเดตล่าสุด: <span class="mono" id="update-time">—</span>
+      </div>
+      <div class="data-source-info">
+        <div class="data-source-item" id="source-primary">
+          <div class="source-dot active"></div>
+          <span>Open-Meteo API (หลัก)</span>
+        </div>
+        <div class="data-source-item" id="source-fallback">
+          <div class="source-dot fallback"></div>
+          <span>Ensemble API (สำรอง)</span>
+        </div>
+        <div class="data-source-item" id="source-cached">
+          <div class="source-dot cached"></div>
+          <span>IndexedDB Cache</span>
+        </div>
+        <div class="data-source-item">
+          <div class="source-dot" style="background:var(--stormy)"></div>
+          <span>CFS v2 Anomaly Model</span>
+        </div>
+      </div>
+      <div style="text-align:center;padding:16px 0;font-size:0.72rem;color:var(--text-muted)">
+        CFS Weather Forecast © 2026 — ข้อมูลจาก Open-Meteo & NOAA CFSv2 | ออกแบบตาม 4-Pillar Strategy
+      </div>
+    </footer>
+
+  </div><!-- /app-container -->
+
+  <!-- ============ SCRIPTS ============ -->
+  <script src="js/dataManager.js"></script>
+  <script src="js/processor.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
